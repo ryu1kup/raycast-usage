@@ -9,8 +9,8 @@ Use Raycast 2.16.2 or later. Sign into the CLIs with the subscriptions you want 
 1. Clone the repository and start the first build. This also adds the extension to Raycast.
 
    ```sh
-   git clone https://github.com/ryu1kup/raycast-claude-codex-usage.git
-   cd raycast-claude-codex-usage
+   git clone https://github.com/ryu1kup/raycast-usage.git
+   cd raycast-usage
    npm ci
    npm run dev
    ```
