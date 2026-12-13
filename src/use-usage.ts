@@ -1,0 +1,52 @@
+import { Cache, Color } from "@raycast/api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { present, providers } from "./presentation";
+import { readUsage, type Reading } from "./readings";
+
+const cache = new Cache({ namespace: "limits-v1" });
+
+export function tint(tone: string) {
+  switch (tone) {
+    case "red": return Color.Red;
+    case "orange": return Color.Orange;
+    case "coral": return "#ED9064";
+    case "blue": return Color.Blue;
+    default: return Color.SecondaryText;
+  }
+}
+
+function cached(): Reading[] {
+  try {
+    return JSON.parse(cache.get("readings") ?? "[]");
+  } catch {
+    return [];
+  }
+}
+
+export function useUsage() {
+  const [readings, setReadings] = useState(cached);
+  const [isLoading, setLoading] = useState(true);
+  const busy = useRef(false);
+  const refresh = useCallback(async (force = true) => {
+    if (busy.current) return;
+    busy.current = true;
+    setLoading(true);
+    try {
+      const previous = cached();
+      const next = await Promise.all(
+        providers.map((name) => readUsage(name, previous.find((p) => p.provider === name), force)),
+      );
+      setReadings(next);
+      cache.set("readings", JSON.stringify(next));
+    } finally {
+      busy.current = false;
+      setLoading(false);
+    }
+  }, []);
+  useEffect(() => {
+    void refresh(false);
+    const timer = setInterval(() => void refresh(false), 60_000);
+    return () => clearInterval(timer);
+  }, [refresh]);
+  return { isLoading, refresh: () => refresh(), cards: readings.map((r) => present(r, Date.now())) };
+}

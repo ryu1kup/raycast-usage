@@ -1,0 +1,44 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "claude-codex-usage",
+  "title": "Claude & Codex Usage",
+  "description": "Check remaining Claude Code and Codex quotas and see when usage limits reset.",
+  "icon": "usage.png",
+  "author": "ryuichi",
+  "license": "MIT",
+  "private": true,
+  "platforms": ["macOS"],
+  "categories": ["Developer Tools", "Productivity"],
+  "commands": [
+    {
+      "name": "usage",
+      "title": "Show Claude & Codex Usage",
+      "description": "Check each quota window, its reset time and the last refresh.",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "limits",
+      "title": "Claude & Codex Usage",
+      "description": "See the tightest remaining quota or the time each subscription unlocks.",
+      "interval": "1m"
+    }
+  ],
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build -e dist -o dist",
+    "typecheck": "tsc --noEmit",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/*.test.mts",
+    "claude:connect": "node scripts/claude-status.mjs install",
+    "claude:disconnect": "node scripts/claude-status.mjs uninstall"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.16.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "typescript": "^6.0.3"
+  }
+}
