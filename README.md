@@ -20,12 +20,12 @@ Use Raycast 2.16.2 or later. Sign into the CLIs with the subscriptions you want 
 
 ## Read the widget
 
-- **残り 36%** means 36% remains in the tightest reported window. The tooltip identifies that window. Each ring shows remaining capacity around the service icon.
-- **制限中** means a plan window is exhausted. The value is the expected reset in local month/day and 24-hour time. If several windows are exhausted, the latest reset wins. **解除未定** means a required reset time is unavailable.
+- **残り 36%** above **Claude · 7d** means Claude has 36% of its weekly quota left. The ring and percentage show the window with the least capacity remaining. The label beside the service name identifies the window (**5h** for five hours, **7d** for one week).
+- **制限中** means a plan window is exhausted. The line below shows the expected reset in local month/day and 24-hour time. If several windows are exhausted, the latest reset wins. **解除未定** means a required reset time is unavailable.
 - **未取得** means there is no reading. **要更新** means a previous reading is no longer sufficient. Neither means the account is available.
 - Hover for the individual windows. Press Return or run **Show Claude & Codex Usage** to see the source, sample time and breakdown. Use ⌘R there or **今すぐ更新** in the widget action panel to refresh immediately.
 
-Raycast checks the card every minute. The extension normally queries the CLIs every five minutes, and checks again at the first refresh after a reset. Older readings fade after ten minutes or if only a previous cached result is available. Readings older than a day expire unless an explicit block still has a future reset. The time a window actually reopens is determined by the service.
+Opening Raycast shows the last reading at once and queries the CLIs again if it is at least 30 seconds old. While the card stays open, the extension queries them every five minutes and within a minute after a reset. While Raycast is hidden, it refreshes every five minutes. Older readings fade after ten minutes or if only a previous cached result is available. Readings older than a day expire unless an explicit block still has a future reset. The time a window actually reopens is determined by the service.
 
 The percentage represents the included quota. Model-specific caps, other accounts, additional paid usage and temporary service errors can affect whether an individual request succeeds.
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { localTime, parseClaude, parseCodex, percent, summarize } from "../src/quota.ts";
 import { present } from "../src/presentation.ts";
-import { due, refreshMs } from "../src/readings.ts";
+import { due, openMs, refreshMs } from "../src/readings.ts";
 
 const now = Date.parse("2026-12-13T15:30:00Z");
 const reset = now + 60_000;
@@ -16,10 +16,29 @@ test("Claude: use the smaller allowance, not a sum or an average", () => {
   }, now);
   const card = present({ provider: "Claude", checked: now, source: "CLI", data }, now);
   assert.equal(card.value, "残り 22%");
+  assert.equal(card.subtitle, "Claude · 7d");
   assert.equal(card.title, "Claude · 週間");
   assert.equal(card.fraction, 0.22);
   assert.equal(card.windows[0].reset, reset);
   assert.match(card.tooltip, /残り 95%/);
+});
+
+test("the ring follows the tighter window even when both percentages round down to the same value", () => {
+  const data = parseCodex({
+    primary: { usedPercent: 64.2, windowDurationMins: 10080 },
+    secondary: { usedPercent: 64.8, windowDurationMins: 300 },
+  }, now);
+  const card = present({ provider: "Codex", checked: now, source: "CLI", data }, now);
+  assert.equal(card.value, "残り 35%");
+  assert.equal(card.subtitle, "Codex · 5h");
+  assert.equal(card.title, "Codex · 5時間");
+});
+
+test("the ring preserves an unfamiliar window instead of guessing its duration", () => {
+  const data = parseCodex({ primary: { usedPercent: 99.5, windowDurationMins: 90 } }, now);
+  const card = present({ provider: "Codex", checked: now, source: "CLI", data }, now);
+  assert.equal(card.value, "残り <1%");
+  assert.equal(card.subtitle, "Codex · 90分");
 });
 
 test("both blocked: show the last reset, then invalidate expired data", () => {
@@ -30,9 +49,10 @@ test("both blocked: show the last reset, then invalidate expired data", () => {
   const reading = { provider: "Claude", checked: now, data } as const;
   const card = present(reading, now);
   assert.equal(card.title, "Claude 制限中");
-  assert.equal(card.value, localTime(later));
+  assert.equal(card.value, "制限中");
+  assert.equal(card.subtitle, localTime(later));
   assert.equal(card.fraction, 0);
-  assert.equal(present(reading, reset).value, localTime(later));
+  assert.equal(present(reading, reset).subtitle, localTime(later));
   assert.equal(summarize(data, later).state, "unknown");
   assert.equal(due(reading, reset - 1), false);
   assert.equal(due(reading, reset), true);
@@ -55,13 +75,13 @@ test("Codex: either saturated window blocks the plan with a null reached flag", 
   }, now);
   const card = present({ provider: "Codex", checked: now, data }, now);
   assert.equal(card.title, "Codex 制限中");
-  assert.equal(card.value, localTime(reset));
+  assert.equal(card.subtitle, localTime(reset));
   assert.equal(summarize(data, reset).state, "unknown");
 });
 
 test("a missing reset is not replaced by another window's reset", () => {
   const data = parseCodex({ secondary: { usedPercent: 100 }, primary: { usedPercent: 100, resetsAt: reset / 1000 } });
-  assert.equal(present({ provider: "Codex", checked: now, data }, now).value, "解除未定");
+  assert.equal(present({ provider: "Codex", checked: now, data }, now).subtitle, "解除未定");
   const blocked = parseCodex({ primary: { usedPercent: 1 }, rateLimitReachedType: "workspace_member_credits_depleted" });
   assert.equal(summarize(blocked, now).state, "limited");
 });
@@ -79,8 +99,10 @@ test("single-window and stale readings are labeled, old availability expires", (
   const data = parseCodex({ primary: { usedPercent: 0, windowDurationMins: 10080 } }, now);
   const reading = { provider: "Codex", checked: now, data } as const;
   assert.equal(present(reading, now).value, "残り 100%");
+  assert.equal(present(reading, now).subtitle, "Codex · 7d");
   assert.equal(present(reading, now + 2 * refreshMs).stale, true);
   assert.equal(present(reading, now + 86400_001).value, "要更新");
+  assert.equal(present(reading, now + 86400_001).subtitle, "Codex");
   assert.equal(due(reading, now + refreshMs), true);
 });
 
@@ -93,7 +115,7 @@ test("a known weekly block remains visible until its reset even after an idle da
   const reading = { provider: "Codex", checked: now, data } as const;
   const card = present(reading, later - 1);
   assert.equal(card.title, "Codex 制限中");
-  assert.equal(card.value, localTime(later));
+  assert.equal(card.subtitle, localTime(later));
   assert.equal(card.stale, true);
   assert.equal(present(reading, later).value, "要更新");
 });
@@ -105,4 +127,13 @@ test("explicitly denied included usage cannot be shown as available", () => {
 
 test("retry on the next refresh after an empty first response", () => {
   assert.equal(due({ provider: "Claude", checked: now }, now + 1000), true);
+});
+
+test("opening Raycast refreshes sooner than the regular schedule", () => {
+  const data = { at: now, windows: [{ label: "5時間", used: 10, reset: later }] };
+  const reading = { provider: "Claude", checked: now, data } as const;
+  assert.equal(due(reading, now + openMs - 1, openMs), false);
+  assert.equal(due(reading, now + openMs, openMs), true);
+  assert.equal(due(reading, now + openMs), false);
+  assert.equal(due(reading, now, 0), true);
 });

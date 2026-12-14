@@ -32,8 +32,8 @@ export default function Limits() {
           key={card.provider}
           icon={icons[card.provider]}
           title={card.title}
-          value={card.fraction === 0 ? "制限中" : card.value}
-          subtitle={card.fraction === 0 ? card.value : card.provider}
+          value={card.value}
+          subtitle={card.subtitle}
           fraction={card.fraction}
           color={tint(card.tone)}
           isStale={card.stale}

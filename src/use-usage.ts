@@ -1,7 +1,7 @@
 import { Cache, Color } from "@raycast/api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { present, providers } from "./presentation";
-import { readUsage, type Reading } from "./readings";
+import { openMs, readUsage, refreshMs, type Reading } from "./readings";
 
 const cache = new Cache({ namespace: "limits-v1" });
 
@@ -27,14 +27,14 @@ export function useUsage() {
   const [readings, setReadings] = useState(cached);
   const [isLoading, setLoading] = useState(true);
   const busy = useRef(false);
-  const refresh = useCallback(async (force = true) => {
+  const refresh = useCallback(async (maxAge: number) => {
     if (busy.current) return;
     busy.current = true;
     setLoading(true);
     try {
       const previous = cached();
       const next = await Promise.all(
-        providers.map((name) => readUsage(name, previous.find((p) => p.provider === name), force)),
+        providers.map((name) => readUsage(name, previous.find((p) => p.provider === name), maxAge)),
       );
       setReadings(next);
       cache.set("readings", JSON.stringify(next));
@@ -44,9 +44,9 @@ export function useUsage() {
     }
   }, []);
   useEffect(() => {
-    void refresh(false);
-    const timer = setInterval(() => void refresh(false), 60_000);
+    void refresh(openMs);
+    const timer = setInterval(() => void refresh(refreshMs), 60_000);
     return () => clearInterval(timer);
   }, [refresh]);
-  return { isLoading, refresh: () => refresh(), cards: readings.map((r) => present(r, Date.now())) };
+  return { isLoading, refresh: () => refresh(0), cards: readings.map((r) => present(r, Date.now())) };
 }

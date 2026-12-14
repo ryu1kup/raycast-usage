@@ -10,15 +10,17 @@ export type Reading = {
 };
 
 export const refreshMs = 5 * 60_000;
+// Opening Raycast starts a new run. Accept only a reading this recent, so quick reopening stays cheap.
+export const openMs = 30_000;
 
-export function due(previous: Reading, now: number) {
+export function due(previous: Reading, now: number, maxAge = refreshMs) {
   if (!previous.data) return true;
-  if (now < previous.checked || now - previous.checked >= refreshMs) return true;
+  if (now < previous.checked || now - previous.checked >= maxAge) return true;
   return previous.data?.windows.some((w) => w.reset && previous.checked < w.reset && now >= w.reset) ?? false;
 }
 
-export async function readUsage(provider: Provider, previous?: Reading, force = false): Promise<Reading> {
-  if (previous && !force && !due(previous, Date.now())) return previous;
+export async function readUsage(provider: Provider, previous?: Reading, maxAge = refreshMs): Promise<Reading> {
+  if (previous && !due(previous, Date.now(), maxAge)) return previous;
   const live = await query(provider).catch(() => undefined);
   if (live) return { provider, checked: Date.now(), source: "CLI", data: live };
 

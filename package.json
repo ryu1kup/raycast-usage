@@ -22,7 +22,7 @@
       "name": "limits",
       "title": "Claude & Codex Usage",
       "description": "See the tightest remaining quota or the time each subscription unlocks.",
-      "interval": "1m"
+      "interval": "5m"
     }
   ],
   "scripts": {
