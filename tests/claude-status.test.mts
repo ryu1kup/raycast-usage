@@ -56,7 +56,7 @@ test("a new install runs the bridge from any directory without a PATH lookup", (
     encoding: "utf8",
   });
   assert.equal(result.status, 0);
-  assert.equal(result.stdout.trim(), "5h 残80%");
+  assert.equal(result.stdout.trim(), "5h 80% left");
   assert.deepEqual(JSON.parse(readFileSync(cache, "utf8")).rate_limits, { five_hour });
 });
 
@@ -85,7 +85,7 @@ test("save only current quota fields and never read or write settings during cap
   const input = { cwd: "private", rate_limits: { five_hour: { ...five_hour, extra: "private" }, seven_day } };
   const result = run([], JSON.stringify(input));
   assert.equal(result.status, 0);
-  assert.match(result.stdout, /5h.*62.5%.*7d.*制限中/);
+  assert.equal(result.stdout.trim(), "5h 62.5% left · 7d At limit");
   const { at, ...saved } = JSON.parse(readFileSync(cache, "utf8"));
   assert.ok(before <= at && at <= Date.now());
   assert.deepEqual(saved, { rate_limits: { five_hour, seven_day } });

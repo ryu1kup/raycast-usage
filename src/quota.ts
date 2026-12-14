@@ -16,8 +16,8 @@ export function parseClaude(value: unknown, at = Date.now()): Snapshot | undefin
   const limits = record(value);
   const entries = Array.isArray(limits.limits) ? limits.limits.map(record) : [];
   const windows = [
-    ["five_hour", "session", "5時間"],
-    ["seven_day", "weekly_all", "週間"],
+    ["five_hour", "session", "5h"],
+    ["seven_day", "weekly_all", "7d"],
   ].flatMap(([key, kind, label]) => {
     const w = record(limits[key] ?? entries.find((item) => item.kind === kind));
     return quota(label, w.utilization_precise ?? w.utilization ?? w.used_percentage ?? w.percent, w.resets_at);
@@ -27,9 +27,8 @@ export function parseClaude(value: unknown, at = Date.now()): Snapshot | undefin
 
 function duration(minutes: unknown, fallback: string): string {
   if (typeof minutes !== "number" || minutes <= 0) return fallback;
-  if (minutes === 10080) return "週間";
-  if (minutes % 1440 === 0) return minutes / 1440 + "日";
-  return minutes % 60 === 0 ? minutes / 60 + "時間" : minutes + "分";
+  if (minutes % 1440 === 0) return minutes / 1440 + "d";
+  return minutes % 60 === 0 ? minutes / 60 + "h" : minutes + "m";
 }
 
 export function parseCodex(value: unknown, at = Date.now()): Snapshot | undefined {
@@ -38,14 +37,14 @@ export function parseCodex(value: unknown, at = Date.now()): Snapshot | undefine
   if (id && id !== "codex") return;
   const windows = ["primary", "secondary"].flatMap((key) => {
     const w = record(limits[key]);
-    const label = duration(w.windowDurationMins ?? w.window_minutes, key === "primary" ? "主枠" : "副枠");
+    const label = duration(w.windowDurationMins ?? w.window_minutes, key === "primary" ? "Primary" : "Secondary");
     return quota(label, w.usedPercent ?? w.used_percent, w.resetsAt ?? w.resets_at);
   });
   const reason = limits.rateLimitReachedType ?? limits.rate_limit_reached_type;
   if (limits.spendControlReached || limits.spend_control_reached || (reason && reason !== "rate_limit_reached")) {
-    windows.push({ label: "アカウント", used: 100 });
+    windows.push({ label: "Account", used: 100 });
   } else if ((reason || limits.ordinaryUsageAllowed === false) && !windows.some((w) => w.used === 100)) {
-    windows.push({ label: "利用上限", used: 100 });
+    windows.push({ label: "Usage limit", used: 100 });
   }
   return windows.length ? { at, windows } : undefined;
 }

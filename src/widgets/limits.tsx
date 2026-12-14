@@ -16,17 +16,17 @@ export default function Limits() {
       actions={
         <ActionPanel>
           <Action
-            title="利用枠の内訳を表示"
+            title="Show Usage Breakdown"
             icon={Icon.List}
             onAction={() => launchCommand({ name: "usage", type: LaunchType.UserInitiated })}
           />
-          <Action title="今すぐ更新" icon={Icon.ArrowClockwise} onAction={refresh} />
-          <Action.OpenInBrowser title="Claude の使用状況を開く" url={usageUrls.Claude} />
-          <Action.OpenInBrowser title="Codex の使用状況を開く" url={usageUrls.Codex} />
+          <Action title="Refresh Now" icon={Icon.ArrowClockwise} onAction={refresh} />
+          <Action.OpenInBrowser title="Open Claude Usage" url={usageUrls.Claude} />
+          <Action.OpenInBrowser title="Open Codex Usage" url={usageUrls.Codex} />
         </ActionPanel>
       }
     >
-      <Widget.EmptyState title="使用状況を取得できません" subtitle="アクションから再度更新してください" />
+      <Widget.EmptyState title="Usage Unavailable" subtitle="Choose Refresh Now in Actions to try again." />
       {cards.map((card) => (
         <Widget.Gauges.Item
           key={card.provider}

@@ -7,15 +7,18 @@ export const usageUrls = {
   Codex: "https://chatgpt.com/codex/settings/usage",
 };
 
-export function windowLine(w: Quota) {
-  const status = w.used >= 100 ? "制限中" : "残り " + percent(100 - w.used);
-  return `${w.label}　${status}　${w.reset ? localTime(w.reset) + " 更新" : "更新時刻不明"}`;
+export function remainingLabel(remaining: number) {
+  return `${percent(remaining)} left`;
 }
 
-function shortWindow(label: string) {
-  if (label === "5時間") return "5h";
-  if (label === "週間") return "7d";
-  return label;
+export function resetLabel(w: Quota) {
+  if (!w.reset) return "Reset unknown";
+  return `${w.used >= 100 ? "Unlocks" : "Resets"} ${localTime(w.reset)}`;
+}
+
+export function windowLine(w: Quota) {
+  const status = w.used >= 100 ? "At limit" : remainingLabel(100 - w.used);
+  return `${w.label} · ${status} · ${resetLabel(w)}`;
 }
 
 export function present({ provider, data, source }: Reading, now: number) {
@@ -23,29 +26,30 @@ export function present({ provider, data, source }: Reading, now: number) {
   // A weekly block can outlive the last day of local activity.
   const activeBlock = data?.windows.some((w) => w.used >= 100 && w.reset && w.reset > now);
   const summary = summarize(expired && !activeBlock ? undefined : data, now);
-  const stale = !!data && (source === "前回の値" || now - data.at >= 2 * refreshMs);
-  const updated = data ? `${localTime(data.at)} 取得 · ${source}` : "取得できませんでした";
+  const stale = !!data && (source === "Cached" || now - data.at >= 2 * refreshMs);
+  const updated = data ? `Updated ${localTime(data.at)}${source ? " · " + source : ""}` : "Could not load usage";
   const tooltip = [...summary.windows.map(windowLine), updated].join("\n");
   const common = { provider, updated, tooltip, stale, windows: summary.windows };
   if (summary.state === "unknown") {
     return {
-      ...common, title: provider, value: data ? "要更新" : "未取得", subtitle: provider,
+      ...common, title: provider, value: data ? "Outdated" : "No data", subtitle: provider,
       fraction: undefined, tone: "gray",
     };
   }
   if (summary.state === "limited") {
-    const subtitle = summary.reset ? localTime(summary.reset) : "解除未定";
+    const subtitle = summary.reset ? localTime(summary.reset) : "Reset unknown";
     return {
-      ...common, title: provider + " 制限中", value: "制限中", subtitle, fraction: 0, tone: "red",
-      tooltip: (summary.reset ? subtitle + " 解除予定" : "解除時刻不明") + "\n" + tooltip,
+      ...common, title: `${provider} · At limit`, value: "At limit", subtitle, fraction: 0, tone: "red",
+      tooltip: (summary.reset ? `Unlocks ${subtitle}` : subtitle) + "\n" + tooltip,
     };
   }
   // With an icon, Raycast shows the subtitle on the ring and the title on hover.
+  const title = `${provider} · ${summary.label}`;
   return {
     ...common,
-    title: `${provider} · ${summary.label}`,
-    value: "残り " + percent(summary.remaining),
-    subtitle: `${provider} · ${shortWindow(summary.label)}`,
+    title,
+    value: remainingLabel(summary.remaining),
+    subtitle: title,
     fraction: summary.remaining / 100,
     tone: summary.remaining <= 10 ? "orange" : provider === "Claude" ? "coral" : "blue",
   };

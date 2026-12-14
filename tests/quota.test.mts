@@ -15,12 +15,16 @@ test("Claude: use the smaller allowance, not a sum or an average", () => {
     model_scoped: [{ utilization: 100 }],
   }, now);
   const card = present({ provider: "Claude", checked: now, source: "CLI", data }, now);
-  assert.equal(card.value, "残り 22%");
+  assert.equal(card.value, "22% left");
   assert.equal(card.subtitle, "Claude · 7d");
-  assert.equal(card.title, "Claude · 週間");
+  assert.equal(card.title, "Claude · 7d");
   assert.equal(card.fraction, 0.22);
   assert.equal(card.windows[0].reset, reset);
-  assert.match(card.tooltip, /残り 95%/);
+  assert.equal(card.tooltip, [
+    `5h · 95% left · Resets ${localTime(reset)}`,
+    `7d · 22% left · Resets ${localTime(later)}`,
+    `Updated ${localTime(now)} · CLI`,
+  ].join("\n"));
 });
 
 test("the ring follows the tighter window even when both percentages round down to the same value", () => {
@@ -29,16 +33,16 @@ test("the ring follows the tighter window even when both percentages round down 
     secondary: { usedPercent: 64.8, windowDurationMins: 300 },
   }, now);
   const card = present({ provider: "Codex", checked: now, source: "CLI", data }, now);
-  assert.equal(card.value, "残り 35%");
+  assert.equal(card.value, "35% left");
   assert.equal(card.subtitle, "Codex · 5h");
-  assert.equal(card.title, "Codex · 5時間");
+  assert.equal(card.title, "Codex · 5h");
 });
 
 test("the ring preserves an unfamiliar window instead of guessing its duration", () => {
   const data = parseCodex({ primary: { usedPercent: 99.5, windowDurationMins: 90 } }, now);
   const card = present({ provider: "Codex", checked: now, source: "CLI", data }, now);
-  assert.equal(card.value, "残り <1%");
-  assert.equal(card.subtitle, "Codex · 90分");
+  assert.equal(card.value, "<1% left");
+  assert.equal(card.subtitle, "Codex · 90m");
 });
 
 test("both blocked: show the last reset, then invalidate expired data", () => {
@@ -48,10 +52,11 @@ test("both blocked: show the last reset, then invalidate expired data", () => {
   }, now);
   const reading = { provider: "Claude", checked: now, data } as const;
   const card = present(reading, now);
-  assert.equal(card.title, "Claude 制限中");
-  assert.equal(card.value, "制限中");
+  assert.equal(card.title, "Claude · At limit");
+  assert.equal(card.value, "At limit");
   assert.equal(card.subtitle, localTime(later));
   assert.equal(card.fraction, 0);
+  assert.ok(card.tooltip.startsWith(`Unlocks ${localTime(later)}\n`));
   assert.equal(present(reading, reset).subtitle, localTime(later));
   assert.equal(summarize(data, later).state, "unknown");
   assert.equal(due(reading, reset - 1), false);
@@ -74,23 +79,24 @@ test("Codex: either saturated window blocks the plan with a null reached flag", 
     rateLimitReachedType: null,
   }, now);
   const card = present({ provider: "Codex", checked: now, data }, now);
-  assert.equal(card.title, "Codex 制限中");
+  assert.equal(card.title, "Codex · At limit");
   assert.equal(card.subtitle, localTime(reset));
   assert.equal(summarize(data, reset).state, "unknown");
 });
 
 test("a missing reset is not replaced by another window's reset", () => {
   const data = parseCodex({ secondary: { usedPercent: 100 }, primary: { usedPercent: 100, resetsAt: reset / 1000 } });
-  assert.equal(present({ provider: "Codex", checked: now, data }, now).subtitle, "解除未定");
+  assert.equal(present({ provider: "Codex", checked: now, data }, now).subtitle, "Reset unknown");
   const blocked = parseCodex({ primary: { usedPercent: 1 }, rateLimitReachedType: "workspace_member_credits_depleted" });
   assert.equal(summarize(blocked, now).state, "limited");
+  assert.deepEqual(blocked?.windows.map((w) => w.label), ["Primary", "Account"]);
 });
 
 test("absent data, malformed percentages and unrelated buckets are not free capacity", () => {
   assert.equal(parseClaude({ five_hour: { utilization: null } }), undefined);
   assert.equal(parseCodex({ primary: { usedPercent: -1 } }), undefined);
   assert.equal(parseCodex({ limitId: "premium", primary: { usedPercent: 100 } }), undefined);
-  assert.equal(present({ provider: "Codex", checked: now }, now).value, "未取得");
+  assert.equal(present({ provider: "Codex", checked: now }, now).value, "No data");
   assert.equal(percent(0.02), "<1%");
   assert.equal(percent(0), "0%");
 });
@@ -98,12 +104,19 @@ test("absent data, malformed percentages and unrelated buckets are not free capa
 test("single-window and stale readings are labeled, old availability expires", () => {
   const data = parseCodex({ primary: { usedPercent: 0, windowDurationMins: 10080 } }, now);
   const reading = { provider: "Codex", checked: now, data } as const;
-  assert.equal(present(reading, now).value, "残り 100%");
+  assert.equal(present(reading, now).value, "100% left");
   assert.equal(present(reading, now).subtitle, "Codex · 7d");
   assert.equal(present(reading, now + 2 * refreshMs).stale, true);
-  assert.equal(present(reading, now + 86400_001).value, "要更新");
+  assert.equal(present(reading, now + 86400_001).value, "Outdated");
   assert.equal(present(reading, now + 86400_001).subtitle, "Codex");
   assert.equal(due(reading, now + refreshMs), true);
+});
+
+test("a cached fallback is stale even if its timestamp is recent", () => {
+  const data = parseCodex({ secondary: { usedPercent: 10 } }, now);
+  const card = present({ provider: "Codex", checked: now, source: "Cached", data }, now);
+  assert.equal(card.stale, true);
+  assert.equal(card.tooltip, `Secondary · 90% left · Reset unknown\nUpdated ${localTime(now)} · Cached`);
 });
 
 test("reset dates follow local time with padded hours and minutes", () => {
@@ -114,15 +127,16 @@ test("a known weekly block remains visible until its reset even after an idle da
   const data = parseCodex({ secondary: { usedPercent: 100, resetsAt: later / 1000 } }, now);
   const reading = { provider: "Codex", checked: now, data } as const;
   const card = present(reading, later - 1);
-  assert.equal(card.title, "Codex 制限中");
+  assert.equal(card.title, "Codex · At limit");
   assert.equal(card.subtitle, localTime(later));
   assert.equal(card.stale, true);
-  assert.equal(present(reading, later).value, "要更新");
+  assert.equal(present(reading, later).value, "Outdated");
 });
 
 test("explicitly denied included usage cannot be shown as available", () => {
   const data = parseCodex({ ordinaryUsageAllowed: false, primary: { usedPercent: 98 } }, now);
   assert.equal(summarize(data, now).state, "limited");
+  assert.equal(data?.windows.at(-1)?.label, "Usage limit");
 });
 
 test("retry on the next refresh after an empty first response", () => {
@@ -130,7 +144,7 @@ test("retry on the next refresh after an empty first response", () => {
 });
 
 test("opening Raycast refreshes sooner than the regular schedule", () => {
-  const data = { at: now, windows: [{ label: "5時間", used: 10, reset: later }] };
+  const data = { at: now, windows: [{ label: "5h", used: 10, reset: later }] };
   const reading = { provider: "Claude", checked: now, data } as const;
   assert.equal(due(reading, now + openMs - 1, openMs), false);
   assert.equal(due(reading, now + openMs, openMs), true);

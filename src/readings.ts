@@ -5,7 +5,7 @@ import type { Provider, Snapshot } from "./quota.ts";
 export type Reading = {
   provider: Provider;
   checked: number;
-  source?: "CLI" | "Claude Code" | "セッション" | "ステータスライン" | "前回の値";
+  source?: "CLI" | "Claude Code" | "Session log" | "Status line" | "Cached";
   data?: Snapshot;
 };
 
@@ -26,10 +26,10 @@ export async function readUsage(provider: Provider, previous?: Reading, maxAge =
 
   const local = provider === "Claude"
     ? await localClaude().catch(() => undefined)
-    : { data: await localCodex().catch(() => undefined), source: "セッション" as const };
+    : { data: await localCodex().catch(() => undefined), source: "Session log" as const };
   const checked = Date.now();
   if (local?.data && (!previous?.data || local.data.at >= previous.data.at)) {
     return { provider, checked, ...local };
   }
-  return { provider, checked, source: "前回の値", data: previous?.data };
+  return { provider, checked, source: "Cached", data: previous?.data };
 }

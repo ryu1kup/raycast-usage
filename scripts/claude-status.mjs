@@ -66,7 +66,8 @@ function capture() {
     if (!Number.isSafeInteger(reset) || reset <= at / 1000 || reset >= 1e11) continue;
     rate_limits[key] = { used_percentage: used, resets_at: reset };
     const remaining = Math.round((100 - used) * 10) / 10;
-    parts.push(label + (used === 100 ? " 制限中" : " 残" + (remaining || "<0.1") + "%"));
+    const status = used === 100 ? "At limit" : `${remaining || "<0.1"}% left`;
+    parts.push(`${label} ${status}`);
   }
   if (!parts.length) return;
   save(join(dir, "raycast-usage.json"), { at, rate_limits });

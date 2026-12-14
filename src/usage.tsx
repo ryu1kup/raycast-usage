@@ -1,30 +1,29 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
-import { usageUrls } from "./presentation";
-import { localTime, percent } from "./quota";
+import { remainingLabel, resetLabel, usageUrls } from "./presentation";
 import { useUsage } from "./use-usage";
 
 export default function Usage() {
   const { cards, isLoading, refresh } = useUsage();
   return (
-    <List isLoading={isLoading} searchBarPlaceholder="サービス名、利用枠で検索">
+    <List isLoading={isLoading} searchBarPlaceholder="Search by service or quota window...">
       {cards.map((card) => {
         const actions = (
           <ActionPanel>
-            <Action title="今すぐ更新" icon={Icon.ArrowClockwise} onAction={refresh}
+            <Action title="Refresh Now" icon={Icon.ArrowClockwise} onAction={refresh}
               shortcut={{ modifiers: ["cmd"], key: "r" }} />
-            <Action.OpenInBrowser title="公式の使用状況を開く" url={usageUrls[card.provider]} />
+            <Action.OpenInBrowser title={`Open ${card.provider} Usage`} url={usageUrls[card.provider]} />
           </ActionPanel>
         );
         return (
           <List.Section
             key={card.provider}
             title={card.provider}
-            subtitle={card.updated + (card.stale ? "（古いデータ）" : "")}
+            subtitle={card.updated + (card.stale ? " (stale)" : "")}
           >
             {card.fraction === undefined && (
               <List.Item
                 title={card.value}
-                subtitle={card.provider === "Claude" ? "Claude Code のログインと /usage を確認" : "Codex のログインと /status を確認"}
+                subtitle={card.provider === "Claude" ? "Sign in to Claude Code and run /usage" : "Sign in to Codex and run /status"}
                 icon={Icon.QuestionMarkCircle}
                 actions={actions}
               />
@@ -38,10 +37,10 @@ export default function Usage() {
                   keywords={[card.provider]}
                   icon={{ source: limited ? Icon.Lock : Icon.CheckCircle, tintColor: color }}
                   title={w.label}
-                  subtitle={limited ? "制限中" : "利用可能"}
+                  subtitle={limited ? "At limit" : "Available"}
                   accessories={[
-                    { text: w.reset ? localTime(w.reset) + (limited ? " 解除予定" : " リセット") : "時刻不明" },
-                    { tag: { value: "残り " + percent(100 - w.used), color } },
+                    { text: resetLabel(w) },
+                    { tag: { value: remainingLabel(100 - w.used), color } },
                   ]}
                   actions={actions}
                 />

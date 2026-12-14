@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { present, providers } from "./presentation";
 import { openMs, readUsage, refreshMs, type Reading } from "./readings";
 
-const cache = new Cache({ namespace: "limits-v1" });
+// Older readings contain localized window and source labels.
+const cache = new Cache({ namespace: "limits-v2" });
 
 export function tint(tone: string) {
   switch (tone) {

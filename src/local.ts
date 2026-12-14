@@ -90,8 +90,8 @@ export async function localClaude(dir = process.env.CLAUDE_CONFIG_DIR || join(ho
     return parseClaude({ [key]: { utilization: 100, resets_at: limit.resetsAt } }, at);
   });
   if (rejection && rejection.at > Math.max(status?.at ?? 0, cached?.at ?? 0)) {
-    return { data: rejection, source: "セッション" as const };
+    return { data: rejection, source: "Session log" as const };
   }
   if (cached && (!status || cached.at >= status.at)) return { data: cached, source: "Claude Code" as const };
-  if (status) return { data: status, source: "ステータスライン" as const };
+  if (status) return { data: status, source: "Status line" as const };
 }

@@ -19,9 +19,12 @@ test("only a recent, unexpired plan rejection supersedes the status line", async
     quotaLimits: { status: "rejected", resetsAt, rateLimitType },
   });
   await writeFile(path, [rejection(at - 1, reset), rejection(at + 1, reset - 100), rejection(at + 2, reset, "model")].join("\n"));
-  assert.equal((await localClaude(dir))?.data.windows[0].used, 27);
+  const status = await localClaude(dir);
+  assert.equal(status?.data.windows[0].used, 27);
+  assert.equal(status?.source, "Status line");
   await writeFile(path, rejection(at + 3, reset));
   const local = await localClaude(dir);
+  assert.equal(local?.source, "Session log");
   assert.equal(local?.data.windows[0].used, 100);
   assert.equal(local?.data.windows[0].reset, reset * 1000);
 });
