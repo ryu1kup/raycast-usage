@@ -1,8 +1,8 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "claude-codex-usage",
-  "title": "Claude & Codex Usage",
-  "description": "Check remaining Claude Code and Codex quotas and see when usage limits reset.",
+  "title": "Coding Agent Usage",
+  "description": "Check usage for Claude Code, Codex and Sakana Code.",
   "icon": "usage.png",
   "author": "ryuichi",
   "license": "MIT",
@@ -12,16 +12,16 @@
   "commands": [
     {
       "name": "usage",
-      "title": "Show Claude & Codex Usage",
-      "description": "Check each quota window, its reset time and the last refresh.",
+      "title": "Show Coding Agent Usage",
+      "description": "Check quota windows, reset times and Sakana Code prepaid balance.",
       "mode": "view"
     }
   ],
   "widgets": [
     {
       "name": "limits",
-      "title": "Claude & Codex Usage",
-      "description": "See the tightest remaining quota or the time each subscription unlocks.",
+      "title": "Coding Agent Usage",
+      "description": "See remaining quota, reset times and Sakana Code prepaid balance.",
       "interval": "5m"
     }
   ],

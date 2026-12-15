@@ -17,7 +17,7 @@ const claudeArgs = [
 ];
 
 // Send control messages only. The CLI owns its authentication and receives no user prompt.
-export function query(provider: Provider, binary = executable(provider.toLowerCase())): Promise<Snapshot | undefined> {
+export function query(provider: Exclude<Provider, "Sakana Code">, binary = executable(provider.toLowerCase())): Promise<Snapshot | undefined> {
   const claude = provider === "Claude";
   return new Promise((resolve) => {
     // Raycast may omit the login name Claude Code needs to find its macOS account.

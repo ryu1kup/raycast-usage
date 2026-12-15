@@ -1,11 +1,18 @@
 import { localTime, percent, summarize, type Provider, type Quota } from "./quota.ts";
 import { refreshMs, type Reading } from "./readings.ts";
 
-export const providers: Provider[] = ["Claude", "Codex"];
-export const usageUrls = {
+export const providers: Provider[] = ["Claude", "Codex", "Sakana Code"];
+export const usageUrls: Record<Provider, string> = {
   Claude: "https://claude.ai/settings/usage",
   Codex: "https://chatgpt.com/codex/settings/usage",
+  "Sakana Code": "https://console.sakana.ai/billing",
 };
+export const usageHelp: Record<Provider, string> = {
+  Claude: "Sign in to Claude Code and run /usage",
+  Codex: "Sign in to Codex and run /status",
+  "Sakana Code": "Run sakana login and allow Keychain access if prompted",
+};
+const balanceFormat = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
 export function remainingLabel(remaining: number) {
   return `${percent(remaining)} left`;
@@ -28,9 +35,20 @@ export function present({ provider, data, source }: Reading, now: number) {
   const summary = summarize(expired && !activeBlock ? undefined : data, now);
   const stale = !!data && (source === "Cached" || now - data.at >= 2 * refreshMs);
   const updated = data ? `Updated ${localTime(data.at)}${source ? " · " + source : ""}` : "Could not load usage";
-  const tooltip = [...summary.windows.map(windowLine), updated].join("\n");
-  const common = { provider, updated, tooltip, stale, windows: summary.windows };
+  const balance = !expired && data?.balanceMicroUsd !== undefined
+    ? balanceFormat.format(Math.floor(data.balanceMicroUsd / 10_000) / 100)
+    : undefined;
+  const tooltip = [
+    ...summary.windows.map(windowLine),
+    ...(balance === undefined ? [] : [`Prepaid balance · ${balance}`]),
+    updated,
+  ].join("\n");
+  const common = { provider, updated, tooltip, stale, windows: summary.windows, balance };
   if (summary.state === "unknown") {
+    if (balance !== undefined && data?.windows.length === 0) {
+      return { ...common, title: `${provider} · Prepaid balance`, value: balance, subtitle: provider,
+        fraction: undefined, tone: "gray" };
+    }
     return {
       ...common, title: provider, value: data ? "Outdated" : "No data", subtitle: provider,
       fraction: undefined, tone: "gray",

@@ -1,11 +1,12 @@
 import { query } from "./cli.ts";
 import { localClaude, localCodex } from "./local.ts";
 import type { Provider, Snapshot } from "./quota.ts";
+import { querySakana } from "./sakana.ts";
 
 export type Reading = {
   provider: Provider;
   checked: number;
-  source?: "CLI" | "Claude Code" | "Session log" | "Status line" | "Cached";
+  source?: "CLI" | "Usage API" | "Claude Code" | "Session log" | "Status line" | "Cached";
   data?: Snapshot;
 };
 
@@ -21,6 +22,13 @@ export function due(previous: Reading, now: number, maxAge = refreshMs) {
 
 export async function readUsage(provider: Provider, previous?: Reading, maxAge = refreshMs): Promise<Reading> {
   if (previous && !due(previous, Date.now(), maxAge)) return previous;
+  if (provider === "Sakana Code") {
+    const data = await querySakana();
+    const checked = Date.now();
+    return data
+      ? { provider, checked, source: "Usage API", data }
+      : { provider, checked, source: "Cached", data: previous?.data };
+  }
   const live = await query(provider).catch(() => undefined);
   if (live) return { provider, checked: Date.now(), source: "CLI", data: live };
 

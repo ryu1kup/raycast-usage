@@ -1,6 +1,6 @@
-export type Provider = "Claude" | "Codex";
+export type Provider = "Claude" | "Codex" | "Sakana Code";
 export type Quota = { label: string; used: number; reset?: number };
-export type Snapshot = { at: number; windows: Quota[] };
+export type Snapshot = { at: number; windows: Quota[]; balanceMicroUsd?: number };
 
 export function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" ? (value as Record<string, unknown>) : {};
@@ -29,6 +29,28 @@ function duration(minutes: unknown, fallback: string): string {
   if (typeof minutes !== "number" || minutes <= 0) return fallback;
   if (minutes % 1440 === 0) return minutes / 1440 + "d";
   return minutes % 60 === 0 ? minutes / 60 + "h" : minutes + "m";
+}
+
+export function parseSakana(value: unknown, at = Date.now()): Snapshot | undefined {
+  const usage = record(value);
+  const { billing_mode: mode, window_seconds: seconds } = usage;
+  const subscribed = mode === "subscription" || mode === "subscription_then_payasyougo";
+  if (!subscribed && mode !== "payasyougo") return;
+
+  const windowLabel = typeof seconds === "number" && seconds > 0 && seconds % 60 === 0
+    ? duration(seconds / 60, "Window")
+    : "Window";
+  const windows = subscribed
+    ? ([[windowLabel, usage.window_usage], ["7d", usage.weekly_usage]] as const).flatMap(([label, value]) => {
+        const limit = record(value);
+        return quota(label, limit.usage_percent, limit.reset_at);
+      })
+    : [];
+  const balance = record(usage.pay_as_you_go).available_amount_micro_usd;
+  if (typeof balance === "number" && Number.isSafeInteger(balance) && balance >= 0) {
+    return { at, windows, balanceMicroUsd: balance };
+  }
+  return windows.length ? { at, windows } : undefined;
 }
 
 export function parseCodex(value: unknown, at = Date.now()): Snapshot | undefined {

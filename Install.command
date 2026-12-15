@@ -22,4 +22,4 @@ for item in usage.js widgets/limits.js; do
     cp -n "dist/$item" "$target/$item"
   fi
 done
-echo "Installed. Open Manage Widgets in Raycast and add Claude & Codex Usage."
+echo "Installed. Open Manage Widgets in Raycast and add Coding Agent Usage."

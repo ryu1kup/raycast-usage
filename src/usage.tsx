@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
-import { remainingLabel, resetLabel, usageUrls } from "./presentation";
+import { remainingLabel, resetLabel, usageHelp, usageUrls } from "./presentation";
 import { useUsage } from "./use-usage";
 
 export default function Usage() {
@@ -20,10 +20,10 @@ export default function Usage() {
             title={card.provider}
             subtitle={card.updated + (card.stale ? " (stale)" : "")}
           >
-            {card.fraction === undefined && (
+            {card.fraction === undefined && card.value !== card.balance && (
               <List.Item
                 title={card.value}
-                subtitle={card.provider === "Claude" ? "Sign in to Claude Code and run /usage" : "Sign in to Codex and run /status"}
+                subtitle={usageHelp[card.provider]}
                 icon={Icon.QuestionMarkCircle}
                 actions={actions}
               />
@@ -46,6 +46,15 @@ export default function Usage() {
                 />
               );
             })}
+            {card.balance !== undefined && (
+              <List.Item
+                keywords={[card.provider]}
+                icon={Icon.Wallet}
+                title="Prepaid balance"
+                accessories={[{ text: card.balance }]}
+                actions={actions}
+              />
+            )}
           </List.Section>
         );
       })}
